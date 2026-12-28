@@ -7,7 +7,6 @@ import hashlib
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import time
@@ -68,7 +67,7 @@ if not WGET_AT:
 #
 # Update this each time you make a non-cosmetic change.
 # It will be added to the WARC files and reported to the tracker.
-VERSION = '20261228.01'
+VERSION = '20261228.02'
 TRACKER_ID = 'cqmmgo'
 TRACKER_HOST = 'legacy-api.arpa.li'
 MULTI_ITEM_SIZE = 100
@@ -86,71 +85,52 @@ class CheckIP(SimpleTask):
         self._counter = 0
 
     def process(self, item):
-        # NEW for 2014! Check if we are behind firewall/proxy
-
         if self._counter <= 0:
-            item.log_output('Checking IP address.')
-            ip_set = set()
-
-            ip_set.add(socket.gethostbyname('twitter.com'))
-            #ip_set.add(socket.gethostbyname('facebook.com'))
-            ip_set.add(socket.gethostbyname('youtube.com'))
-            ip_set.add(socket.gethostbyname('microsoft.com'))
-            ip_set.add(socket.gethostbyname('icanhas.cheezburger.com'))
-            ip_set.add(socket.gethostbyname('archiveteam.org'))
-
-            if len(ip_set) != 5:
-                item.log_output('Got IP addresses: {0}'.format(ip_set))
-                item.log_output(
-                    'Are you behind a firewall/proxy? That is a big no-no!')
-                raise Exception(
-                    'Are you behind a firewall/proxy? That is a big no-no!')
-
-        command = [
-            WGET_AT,
-            '-nv',
-            '--no-hsts',
-            '--host-lookups', 'dns',
-            '--hosts-file', '/dev/null',
-            '--resolvconf-file', '/dev/null',
-            '--dns-servers', ','.join([
-                '1.1.1.1',
-                '1.0.0.1',
-                '2606:4700:4700::1111',
-                '2606:4700:4700::1001',
-            ]),
-            '--reject-reserved-subnets',
-            '--output-document', '-',
-            '--max-redirect', '0',
-            '--save-headers',
-            '--timeout', '10',
-            '--connect-timeout', '10',
-            '--tries', '1',
-            '--impersonate', 'firefox161-h1',
-            '--header', 'Accept-Encoding: identity',
-        ]
-        if 'bind_address' in globals():
-            command.extend(['--bind-address', globals()['bind_address']])
-        url = 'https://go.cqmmgo.com/favicon.ico'
-        returned = subprocess.run(
-            command+[url],
-            timeout=20,
-            capture_output=True
-        )
-        if returned.returncode != 0:
-            raise Exception(
-                'Bad code {} for {}.'.format(returned.returncode, url)
+            command = [
+                WGET_AT,
+                '-nv',
+                '--no-hsts',
+                '--host-lookups', 'dns',
+                '--hosts-file', '/dev/null',
+                '--resolvconf-file', '/dev/null',
+                '--dns-servers', ','.join([
+                    '1.1.1.1',
+                    '1.0.0.1',
+                    '2606:4700:4700::1111',
+                    '2606:4700:4700::1001',
+                ]),
+                '--reject-reserved-subnets',
+                '--output-document', '-',
+                '--max-redirect', '0',
+                '--save-headers',
+                '--timeout', '10',
+                '--connect-timeout', '10',
+                '--tries', '1',
+                '--impersonate', 'firefox161-h1',
+                '--header', 'Accept-Encoding: identity',
+            ]
+            if 'bind_address' in globals():
+                command.extend(['--bind-address', globals()['bind_address']])
+            url = 'https://go.cqmmgo.com/favicon.ico'
+            returned = subprocess.run(
+                command+[url],
+                timeout=20,
+                capture_output=True
             )
-        headers, _, data = returned.stdout.partition(b'\r\n\r\n')
-        if (
-            not re.match(rb'HTTP/1\.1 200\b', headers)
-            or not re.search(rb'\r\nContent-Type: *image/x-icon\b', headers, re.I)
-            or hashlib.sha256(data).hexdigest() != '459d084118ab31e6a98ebe689dc5be28400aa617998fd2c55db5e24aae99d1c9'
-        ):
-            raise Exception('Bad response for {}.'.format(url))
+            if returned.returncode != 0:
+                raise Exception(
+                    'Bad code {} for {}.'.format(returned.returncode, url)
+                )
+            headers, _, data = returned.stdout.partition(b'\r\n\r\n')
+            if (
+                not re.match(rb'HTTP/1\.1 200\b', headers)
+                or not re.search(rb'\r\nContent-Type: *image/x-icon\b', headers, re.I)
+                or hashlib.sha256(data).hexdigest() != '459d084118ab31e6a98ebe689dc5be28400aa617998fd2c55db5e24aae99d1c9'
+            ):
+                raise Exception('Bad response for {}.'.format(url))
 
         if self._counter <= 0:
-            self._counter = 10
+            self._counter = 30
         else:
             self._counter -= 1
 
