@@ -4,6 +4,7 @@ from distutils.version import StrictVersion
 import datetime
 import gzip
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -67,7 +68,7 @@ if not WGET_AT:
 #
 # Update this each time you make a non-cosmetic change.
 # It will be added to the WARC files and reported to the tracker.
-VERSION = '20261228.03'
+VERSION = '20261228.04'
 TRACKER_ID = 'cqmmgo'
 TRACKER_HOST = 'legacy-api.arpa.li'
 MULTI_ITEM_SIZE = 100
@@ -92,13 +93,8 @@ class CheckIP(SimpleTask):
                 '--no-hsts',
                 '--host-lookups', 'dns',
                 '--hosts-file', '/dev/null',
-                '--resolvconf-file', '/dev/null',
-                '--dns-servers', ','.join([
-                    '1.1.1.1',
-                    '1.0.0.1',
-                    '2606:4700:4700::1111',
-                    '2606:4700:4700::1001',
-                ]),
+                '--warc-dns-request-response',
+                '--shuffle-dns',
                 '--reject-reserved-subnets',
                 '--output-document', '-',
                 '--max-redirect', '0',
@@ -110,7 +106,10 @@ class CheckIP(SimpleTask):
                 '--header', 'Accept-Encoding: identity',
             ]
             if 'bind_address' in globals():
-                command.extend(['--bind-address', globals()['bind_address']])
+                command.extend([
+                    '--bind-address', globals()['bind_address'],
+                    '--bind-dns-address', globals()['bind_address']
+                ])
             url = 'https://go.cqmmgo.com/favicon.ico'
             returned = subprocess.run(
                 command+[url],
@@ -354,16 +353,12 @@ class WgetArgs(object):
         wget_args = [
             WGET_AT,
             '-nv',
+            '--config', ItemInterpolation('%(item_dir)s/.wgetrc'),
             '--no-hsts',
             '--host-lookups', 'dns',
             '--hosts-file', '/dev/null',
-            '--resolvconf-file', '/dev/null',
-            '--dns-servers', ','.join([
-                '1.1.1.1',
-                '1.0.0.1',
-                '2606:4700:4700::1111',
-                '2606:4700:4700::1001',
-            ]),
+            '--warc-dns-request-response',
+            '--shuffle-dns',
             '--reject-reserved-subnets',
             #'--prefer-family', ('IPv4' if 'PREFER_IPV4' in os.environ else 'IPv6'),
             '--content-on-error',
@@ -388,6 +383,14 @@ class WgetArgs(object):
             '--impersonate', 'firefox161-h1',
             '--header', 'Accept-Encoding: identity'
         ]
+
+        with open(os.path.join(item['item_dir'], '.wgetrc'), 'w') as f:
+            for name, value in {
+                'x-wget-at-tracker-signatures-full': item['sigs']['full'],
+                'x-wget-at-tracker-signatures-partial': item['sigs']['partial'],
+                'x-wget-at-tracker-signatures-items': json.dumps(item['sigs']['items']),
+            }.items():
+                f.write('warc_header = {}: {}\n'.format(name, value))
 
         if '--concurrent' in sys.argv:
             concurrency = int(sys.argv[sys.argv.index('--concurrent')+1])
@@ -419,7 +422,10 @@ class WgetArgs(object):
                 raise Exception('Unknown item')
 
         if 'bind_address' in globals():
-            wget_args.extend(['--bind-address', globals()['bind_address']])
+            wget_args.extend([
+                '--bind-address', globals()['bind_address'],
+                '--bind-dns-address', globals()['bind_address']
+            ])
             print('')
             print('*** Wget will bind address at {0} ***'.format(
                 globals()['bind_address']))
