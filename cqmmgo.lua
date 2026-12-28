@@ -852,11 +852,14 @@ wget.callbacks.httploop_result = function(url, err, http_stat)
     error("No item name found.")
   end
 
-  local sleep_time = 2 * concurrency
+  local delay = 0
+  if item_type ~= "media" then
+    delay = 2 * concurrency
+    os.execute("sleep " .. tostring(delay))
+  end
 
   if abortgrab then
     abort_item()
-    os.execute("sleep " .. tostring(sleep_time))
     return wget.actions.EXIT
   end
 
@@ -879,22 +882,22 @@ wget.callbacks.httploop_result = function(url, err, http_stat)
       io.stdout:flush()
       tries = 0
       abort_item()
-      os.execute("sleep " .. tostring(sleep_time))
       return wget.actions.EXIT
     end
-    sleep_time = math.max(sleep_time, math.random(
+    local sleep_time = math.max(delay, math.random(
       math.floor(math.pow(2, tries-0.5)),
       math.floor(math.pow(2, tries))
     ))
     io.stdout:write("Sleeping " .. sleep_time .. " seconds.\n")
     io.stdout:flush()
-    os.execute("sleep " .. sleep_time)
+    if sleep_time > delay then
+      os.execute("sleep " .. tostring(sleep_time - delay))
+    end
     return wget.actions.CONTINUE
   else
     downloaded[url["url"]] = true
   end
 
-  os.execute("sleep " .. tostring(sleep_time))
   tries = 0
 
   return wget.actions.NOTHING

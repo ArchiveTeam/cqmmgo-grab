@@ -67,7 +67,7 @@ if not WGET_AT:
 #
 # Update this each time you make a non-cosmetic change.
 # It will be added to the WARC files and reported to the tracker.
-VERSION = '20261228.02'
+VERSION = '20261228.03'
 TRACKER_ID = 'cqmmgo'
 TRACKER_HOST = 'legacy-api.arpa.li'
 MULTI_ITEM_SIZE = 100
@@ -395,7 +395,7 @@ class WgetArgs(object):
             concurrency = os.getenv('CONCURRENT_ITEMS')
             if concurrency is None:
                 concurrency = 2
-        item['concurrency'] = str(concurrency)
+        item['concurrency'] = '1' #str(concurrency)
 
         for item_name in item['item_name'].split('\0'):
             wget_args.extend(['--warc-header', 'x-wget-at-project-item-name: '+item_name])
